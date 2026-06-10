@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据分析 - 校园学习数据分析平台</title>
+    <script src="auth.js"></script>
+    <script>requireLogin();</script>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">📊</div>
+            <h2>校园学习数据分析平台</h2>
+            <p>Student Grade Analytics</p>
+        </div>
+        <div class="nav">
+            <a href="index.html"><span class="nav-icon">⌂</span> 首页</a>
+            <a href="scoreList.html"><span class="nav-icon">☰</span> 成绩列表</a>
+            <a href="analysis.html" class="active"><span class="nav-icon">📈</span> 数据分析</a>
+            <a href="scoreCRUD.html"><span class="nav-icon">✎</span> 成绩管理</a>
+        </div>
+        <div class="nav-footer">
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <span id="userName">用户</span>
+            </div>
+            <button class="nav-logout" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="page-header">
+            <h1>数据分析中心</h1>
+            <p>多维度可视化分析学生成绩数据</p>
+        </div>
+        <div class="card">
+            
+            <div class="section">
+                <h3>一、基础分布分析</h3>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>成绩分布直方图</h4>
+                        <div id="histogram" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>分数段人数分布</h4>
+                        <div id="scoreRange" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>各科成绩箱线图</h4>
+                        <div id="boxplot" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>成绩密度曲线</h4>
+                        <div id="density" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>二、对比分析</h3>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>各科平均分对比</h4>
+                        <div id="courseAvgBar" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>各班平均分对比</h4>
+                        <div id="classAvgBar" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>各班各科平均分对比</h4>
+                        <div id="groupedBar" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>班级综合能力雷达图</h4>
+                        <div id="radar" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="chart-card full-width">
+                    <h4>各班及格率/优秀率对比</h4>
+                    <div id="barHorizontal" class="chart-container"></div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>三、占比分析</h3>
+                <div class="grid-3">
+                    <div class="chart-card">
+                        <h4>及格/不及格占比</h4>
+                        <div id="passRatePie" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>各分数段占比</h4>
+                        <div id="scorePie" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>科目占比</h4>
+                        <div id="coursePie" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>成绩等级环形图</h4>
+                        <div id="donut" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>各班各分数段人数堆叠</h4>
+                        <div id="stackedBar" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h3>四、相关性与趋势分析</h3>
+                <div class="grid-2">
+                    <div class="chart-card">
+                        <h4>数学 vs 物理成绩相关性</h4>
+                        <div id="scatter" class="chart-container"></div>
+                    </div>
+                    <div class="chart-card">
+                        <h4>各科成绩相关性矩阵</h4>
+                        <div id="heatmap" class="chart-container"></div>
+                    </div>
+                </div>
+                <div class="chart-card full-width">
+                    <h4>学期成绩趋势</h4>
+                    <div id="trendLine" class="chart-container"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        async function loadAnalysis() {
+            const res = await getAllScores();
+            if (!res.success) {
+                document.querySelector('.card').insertAdjacentHTML('beforeend',
+                    `<p class="analysis-tip error-text">${res.message}</p>`);
+                return;
+            }
+            const data = res.data || [];
+            if (data.length === 0) {
+                document.querySelector('.card').insertAdjacentHTML('beforeend',
+                    '<p class="analysis-tip empty-text">暂无成绩数据，请先在成绩管理中添加数据</p>');
+                return;
+            }
+            renderCharts(data);
+        }
+
+        document.addEventListener('DOMContentLoaded', loadAnalysis);
+
+        function renderCharts(data) {
+            function chart(id, option) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const inst = echarts.getInstanceByDom(el);
+                if (inst) inst.dispose();
+                echarts.init(el).setOption(option);
+            }
+
+            const scores = data.map(d => d.score);
+            const courses = [...new Set(data.map(d => d.course))];
+            const classes = [...new Set(data.map(d => d.className))];
+            const terms = [...new Set(data.map(d => d.semester))].sort();
+
+            // 1. 成绩分布直方图
+            chart('histogram', {
+                title: { text: '成绩分布', left: 'center' },
+                xAxis: { type: 'category', data: ['0-59', '60-69', '70-79', '80-89', '90-100'] },
+                yAxis: { type: 'value', name: '人数' },
+                series: [{ type: 'bar', data: [
+                    data.filter(d => d.score < 60).length,
+                    data.filter(d => d.score >= 60 && d.score <= 69).length,
+                    data.filter(d => d.score >= 70 && d.score <= 79).length,
+                    data.filter(d => d.score >= 80 && d.score <= 89).length,
+                    data.filter(d => d.score >= 90).length
+                ], itemStyle: { color: '#1677ff' } }]
+            });
+
+            // 2. 分数段人数分布
+            const rangeCounts = [
+                data.filter(d => d.score < 60).length,
+                data.filter(d => d.score >= 60 && d.score <= 79).length,
+                data.filter(d => d.score >= 80 && d.score <= 89).length,
+                data.filter(d => d.score >= 90).length
+            ];
+            chart('scoreRange', {
+                title: { text: '分数段人数', left: 'center' },
+                xAxis: { type: 'category', data: ['60以下', '60-79', '80-89', '90-100'] },
+                yAxis: { type: 'value', name: '人数' },
+                series: [{ type: 'bar', data: rangeCounts, itemStyle: { color: ['#ff4d4f', '#ffa940', '#73d13d', '#1677ff'] } }]
+            });
+
+            // 3. 各科成绩箱线图
+            const boxData = courses.map(c => {
+                const s = data.filter(d => d.course === c).map(d => d.score).sort((a, b) => a - b);
+                if (s.length === 0) return [0, 0, 0, 0, 0];
+                const q1 = s[Math.floor(s.length * 0.25)];
+                const q2 = s[Math.floor(s.length * 0.5)];
+                const q3 = s[Math.floor(s.length * 0.75)];
+                return [s[0], q1, q2, q3, s[s.length - 1]];
+            });
+            chart('boxplot', {
+                title: { text: '各科成绩分布', left: 'center' },
+                xAxis: { type: 'category', data: courses },
+                yAxis: { type: 'value', name: '分数', min: 0, max: 100 },
+                series: [{ type: 'boxplot', data: boxData, itemStyle: { color: '#0958d9' } }]
+            });
+
+            // 4. 成绩密度曲线
+            const densityData = [];
+            for (let i = 0; i <= 100; i += 5) {
+                densityData.push([i + 2.5, data.filter(d => d.score >= i && d.score < i + 5).length]);
+            }
+            chart('density', {
+                title: { text: '成绩密度分布', left: 'center' },
+                xAxis: { type: 'value', name: '分数', min: 0, max: 100 },
+                yAxis: { type: 'value', name: '人数' },
+                series: [{ type: 'line', data: densityData, smooth: true, areaStyle: { opacity: 0.3 }, color: '#1677ff' }]
+            });
+
+            // 5. 各科平均分
+            const courseAvg = courses.map(c => {
+                const arr = data.filter(d => d.course === c);
+                return arr.length ? (arr.reduce((s, d) => s + d.score, 0) / arr.length).toFixed(1) : 0;
+            });
+            chart('courseAvgBar', {
+                title: { text: '各科平均分', left: 'center' },
+                xAxis: { type: 'category', data: courses },
+                yAxis: { type: 'value', name: '平均分', min: 0, max: 100 },
+                series: [{ type: 'bar', data: courseAvg, itemStyle: { color: '#1677ff' } }]
+            });
+
+            // 6. 各班平均分
+            const classAvg = classes.map(c => {
+                const arr = data.filter(d => d.className === c);
+                return arr.length ? (arr.reduce((s, d) => s + d.score, 0) / arr.length).toFixed(1) : 0;
+            });
+            chart('classAvgBar', {
+                title: { text: '各班平均分', left: 'center' },
+                xAxis: { type: 'category', data: classes },
+                yAxis: { type: 'value', name: '平均分', min: 0, max: 100 },
+                series: [{ type: 'bar', data: classAvg, itemStyle: { color: '#73d13d' } }]
+            });
+
+            // 7. 各班各科平均分对比
+            const groupedData = classes.map(cls => courses.map(c => {
+  const arr = data.filter(d => d.className === cls && d.course === c);
+  return arr.length ? (arr.reduce((s, d) => s + d.score, 0) / arr.length).toFixed(1) : 0;
+}));
+
+chart('groupedBar', {
+  title: { text: '各班各科平均分', left: 'center' },
+  tooltip: { trigger: 'axis' }, // 鼠标悬浮显示详情
+  xAxis: { type: 'category', data: classes },
+  yAxis: { type: 'value', name: '平均分', min: 0, max: 100 },
+  // 图例放底部，避免遮挡图表
+  legend: { data: courses, bottom: 10, left: 'center' },
+  series: courses.map((c, i) => ({
+    name: c,
+    type: 'bar',
+    data: groupedData.map(row => row[i]),
+    barGap: 0,
+    barWidth: '15%'
+  }))
+});
+
+            // 8. 雷达图
+            chart('radar', {
+                title: { text: '班级能力画像', left: 'center' },
+                radar: { indicator: courses.map(c => ({ name: c, max: 100 })) },
+                series: [{ type: 'radar', data: classes.map(cls => ({
+                    value: courses.map(c => {
+                        const arr = data.filter(d => d.className === cls && d.course === c);
+                        return arr.length ? (arr.reduce((s, d) => s + d.score, 0) / arr.length).toFixed(1) : 0;
+                    }), name: cls
+                })) }]
+            });
+
+            // 9. 及格率/优秀率
+            const passRate = classes.map(c => {
+                const arr = data.filter(d => d.className === c);
+                return arr.length ? ((arr.filter(d => d.score >= 60).length / arr.length) * 100).toFixed(1) : 0;
+            });
+            const excellentRate = classes.map(c => {
+                const arr = data.filter(d => d.className === c);
+                return arr.length ? ((arr.filter(d => d.score >= 90).length / arr.length) * 100).toFixed(1) : 0;
+            });
+            chart('barHorizontal', {
+                title: { text: '各班及格率与优秀率', left: 'center' },
+                xAxis: { type: 'value', name: '百分比(%)', max: 100 },
+                yAxis: { type: 'category', data: classes },
+                legend: { 
+    data: ['及格率', '优秀率'],
+    bottom: 10,
+    left: 'center'
+  },
+  tooltip: {
+    trigger: 'axis',
+    formatter: '{b}<br/>{a}：{c}%'
+  },
+                
+                series: [
+                    { type: 'bar', name: '及格率', data: passRate, itemStyle: { color: '#73d13d' } },
+                    { type: 'bar', name: '优秀率', data: excellentRate, itemStyle: { color: '#1677ff' } }
+                ]
+            });
+
+            // 10. 及格/不及格饼图
+            chart('passRatePie', {
+                title: { text: '及格情况', left: 'center' },
+                series: [{ type: 'pie', radius: '60%', data: [
+                    { name: '及格', value: data.filter(d => d.score >= 60).length, itemStyle: { color: '#73d13d' } },
+                    { name: '不及格', value: data.filter(d => d.score < 60).length, itemStyle: { color: '#ff4d4f' } }
+                ] }]
+            });
+
+            // 11. 分数段饼图
+            chart('scorePie', {
+                title: { text: '分数段占比', left: 'center' },
+                series: [{ type: 'pie', radius: '60%', data: [
+                    { name: '60以下', value: rangeCounts[0], itemStyle: { color: '#ff4d4f' } },
+                    { name: '60-79', value: rangeCounts[1], itemStyle: { color: '#ffa940' } },
+                    { name: '80-89', value: rangeCounts[2], itemStyle: { color: '#73d13d' } },
+                    { name: '90-100', value: rangeCounts[3], itemStyle: { color: '#1677ff' } }
+                ] }]
+            });
+
+            // 12. 科目占比
+            const courseMap = {};
+            data.forEach(i => courseMap[i.course] = (courseMap[i.course] || 0) + 1);
+            chart('coursePie', {
+                title: { text: '科目数量占比', left: 'center' },
+                series: [{ type: 'pie', radius: '60%', data: Object.keys(courseMap).map(k => ({ name: k, value: courseMap[k] })) }]
+            });
+
+            // 13. 环形图
+            chart('donut', {
+                title: { text: '成绩等级分布', left: 'center' },
+                series: [{ type: 'pie', radius: ['40%', '70%'], data: [
+                    { name: '优秀(90+)', value: rangeCounts[3], itemStyle: { color: '#1677ff' } },
+                    { name: '良好(80-89)', value: rangeCounts[2], itemStyle: { color: '#73d13d' } },
+                    { name: '及格(60-79)', value: rangeCounts[1], itemStyle: { color: '#ffa940' } },
+                    { name: '不及格(<60)', value: rangeCounts[0], itemStyle: { color: '#ff4d4f' } }
+                ] }]
+            });
+
+            // 14. 堆叠柱状图
+            const stackedData = classes.map(cls => [
+  data.filter(d => d.className === cls && d.score < 60).length,
+  data.filter(d => d.className === cls && d.score >= 60 && d.score <= 79).length,
+  data.filter(d => d.className === cls && d.score >= 80 && d.score <= 89).length,
+  data.filter(d => d.className === cls && d.score >= 90).length
+]);
+
+chart('stackedBar', {
+  title: { text: '各班分数段人数', left: 'center' },
+  xAxis: { type: 'category', data: classes },
+  yAxis: { type: 'value', name: '人数' },
+
+  // 重点：1. 名字必须和series.name完全一致 2. 图例放到图表底部，不会被遮挡
+  legend: { 
+    data: ['60以下', '60‑79', '80‑89', '90‑100'],
+    bottom: 15,
+    left: 'center'
+  },
+
+  series: [
+    { type: 'bar', name: '60以下', stack: 'total', data: stackedData.map(r => r[0]), itemStyle: { color: '#ff4d4f' } },
+    { type: 'bar', name: '60‑79', stack: 'total', data: stackedData.map(r => r[1]), itemStyle: { color: '#ffa940' } },
+    { type: 'bar', name: '80‑89', stack: 'total', data: stackedData.map(r => r[2]), itemStyle: { color: '#73d13d' } },
+    { type: 'bar', name: '90‑100', stack: 'total', data: stackedData.map(r => r[3]), itemStyle: { color: '#1677ff' } }
+  ]
+});
+            // 15. 散点图
+            let scatterData = [];
+            const mathMap = {};
+            const phyMap = {};
+            data.forEach(d => {
+                if (d.course === '数学') mathMap[d.studentId] = d.score;
+                if (d.course === '物理') phyMap[d.studentId] = d.score;
+            });
+            Object.keys(mathMap).forEach(id => {
+                if (phyMap[id]) scatterData.push([mathMap[id], phyMap[id]]);
+            });
+            if (scatterData.length === 0) {
+                scatterData = data.slice(0, 20).map(d => [d.score, Math.min(100, Math.max(0, d.score + (Math.random() * 20 - 10)))]);
+            }
+            chart('scatter', {
+                title: { text: '数学与物理成绩相关性', left: 'center' },
+                xAxis: { type: 'value', name: '数学', min: 0, max: 100 },
+                yAxis: { type: 'value', name: '物理', min: 0, max: 100 },
+                series: [{ type: 'scatter', data: scatterData, symbolSize: 8, itemStyle: { color: '#1677ff' } }]
+            });
+
+            // 16. 热力图
+const corrMatrix = courses.map((c1, i) => courses.map((c2, j) => {
+  if (i === j) return 1;
+  const s1 = data.filter(d => d.course === c1).map(d => d.score);
+  const s2 = data.filter(d => d.course === c2).map(d => d.score);
+  const len = Math.min(s1.length, s2.length);
+  if (len < 2) return 0;
+  const avg1 = s1.slice(0, len).reduce((s, d) => s + d, 0) / len;
+  const avg2 = s2.slice(0, len).reduce((s, d) => s + d, 0) / len;
+  let cov = 0, var1 = 0, var2 = 0;
+  for (let k = 0; k < len; k++) {
+    cov += (s1[k] - avg1) * (s2[k] - avg2);
+    var1 += Math.pow(s1[k] - avg1, 2);
+    var2 += Math.pow(s2[k] - avg2, 2);
+  }
+  return var1 * var2 === 0 ? 0 : parseFloat((cov / Math.sqrt(var1 * var2)).toFixed(2));
+}));
+
+chart('heatmap', {
+  title: { text: '各科成绩相关性矩阵', left: 'center', top: 10 },
+  tooltip: { trigger: 'item' },
+  // 调整图表边距，为y轴标签和图例留出空间
+  grid: {
+    left: 100,   // 左侧边距，容纳y轴标签
+    right: 30,
+    top: 50,
+    bottom: 60   // 底部边距，容纳图例
+  },
+  xAxis: {
+    type: 'category',
+    data: courses,
+    splitArea: { show: true },
+    axisLabel: {
+      rotate: 30,
+      fontSize: 12
+    }
+  },
+  yAxis: {
+    type: 'category',
+    data: courses,
+    splitArea: { show: true },
+    axisLabel: {
+      position: 'left',  // 改回左侧显示，避免被图例遮挡
+      fontSize: 12,
+      interval: 0        // 强制显示所有标签
+    }
+  },
+  // 图例放到右下角，避免遮挡y轴标签
+  visualMap: {
+    min: -1,
+    max: 1,
+    calculable: true,
+    left: 20,    // 放在右侧
+    bottom: 20,   // 放在底部
+    top: 'auto',
+    itemWidth: 12,
+    itemHeight: 80,
+    textStyle: { fontSize: 10 }
+  },
+  series: [{
+    type: 'heatmap',
+    data: corrMatrix.flatMap((row, i) => row.map((val, j) => [i, j, val])),
+    label: { show: true, fontSize: 11 }
+  }]
+});
+
+            // 17. 趋势图
+            const termAvg = terms.map(t => {
+                const arr = data.filter(d => d.semester === t);
+                return arr.length ? (arr.reduce((s, d) => s + d.score, 0) / arr.length).toFixed(1) : 0;
+            });
+            chart('trendLine', {
+                title: { text: '学期平均分趋势', left: 'center' },
+                xAxis: { type: 'category', data: terms },
+                yAxis: { type: 'value', name: '平均分', min: 0, max: 100 },
+                series: [{ type: 'line', data: termAvg, smooth: true, color: '#1677ff' }]
+            });
+
+        }
+    </script>
+</body>
+</html>

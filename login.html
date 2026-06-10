@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 校园学习数据分析平台</title>
+    <script src="auth.js"></script>
+    <script>
+        if (localStorage.getItem('isLogin')) {
+            window.location.replace('index.html');
+        }
+    </script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-left">
+            <div class="login-left-content">
+                <div class="big-logo">📊</div>
+                <h1>校园学习数据分析平台</h1>
+                <p>一站式学生成绩管理与可视化分析系统，助力教学决策与学习评估</p>
+            </div>
+        </div>
+        <div class="login-right">
+            <div class="login-card">
+                <h2>欢迎登录</h2>
+                <p class="subtitle">请输入您的账号和密码</p>
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" placeholder="请输入用户名">
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" placeholder="请输入密码" onkeydown="if(event.key==='Enter')handleLogin()">
+                </div>
+                <button class="login-btn" onclick="handleLogin()">登 录</button>
+                <div class="error-tip" id="errorTip">用户名或密码错误</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        async function handleLogin() {
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const errorTip = document.getElementById('errorTip');
+            const loginBtn = document.querySelector('.login-btn');
+
+            if (!username || !password) {
+                errorTip.textContent = '请输入用户名和密码';
+                errorTip.style.display = 'block';
+                setTimeout(() => errorTip.style.display = 'none', 3000);
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.textContent = '登录中...';
+
+            const res = await login(username, password);
+
+            loginBtn.disabled = false;
+            loginBtn.textContent = '登 录';
+
+            if (res.success) {
+                localStorage.setItem('isLogin', 'true');
+                localStorage.setItem('username', res.data.username);
+                localStorage.setItem('displayName', res.data.name || res.data.username);
+                window.location.href = 'index.html';
+            } else {
+                errorTip.textContent = res.message || '用户名或密码错误';
+                errorTip.style.display = 'block';
+                setTimeout(() => errorTip.style.display = 'none', 3000);
+            }
+        }
+    </script>
+</body>
+</html>

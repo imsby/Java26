@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页 - 校园学习数据分析平台</title>
+    <script src="auth.js"></script>
+    <script>requireLogin();</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">📊</div>
+            <h2>校园学习数据分析平台</h2>
+            <p>Student Grade Analytics</p>
+        </div>
+        <div class="nav">
+            <a href="index.html" class="active"><span class="nav-icon">⌂</span> 首页</a>
+            <a href="scoreList.html"><span class="nav-icon">☰</span> 成绩列表</a>
+            <a href="analysis.html"><span class="nav-icon">📈</span> 数据分析</a>
+            <a href="scoreCRUD.html"><span class="nav-icon">✎</span> 成绩管理</a>
+        </div>
+        <div class="nav-footer">
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <span id="userName">用户</span>
+            </div>
+            <button class="nav-logout" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="hero-banner">
+            <h1>欢迎进入成绩可视化系统</h1>
+            <p>本平台提供学生成绩数据的可视化分析服务，帮助您更好地了解学习情况与教学效果</p>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon blue">👨‍🎓</div>
+                <div class="stat-info">
+                    <h3 id="studentCount">0</h3>
+                    <p>学生总数</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon cyan">📚</div>
+                <div class="stat-info">
+                    <h3 id="courseCount">0</h3>
+                    <p>课程总数</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon indigo">🏫</div>
+                <div class="stat-info">
+                    <h3 id="classCount">0</h3>
+                    <p>班级总数</p>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon sky">📋</div>
+                <div class="stat-info">
+                    <h3 id="recordCount">0</h3>
+                    <p>成绩记录</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const res = await getAllScores();
+            if (!res.success) {
+                document.querySelector('.stats-grid').innerHTML =
+                    '<div class="stat-card error-msg">' + res.message + '</div>';
+                return;
+            }
+            const list = res.data || [];
+            document.getElementById('studentCount').textContent = new Set(list.map(i => i.studentId)).size;
+            document.getElementById('courseCount').textContent = new Set(list.map(i => i.course)).size;
+            document.getElementById('classCount').textContent = new Set(list.map(i => i.className)).size;
+            document.getElementById('recordCount').textContent = list.length;
+        });
+    </script>
+</body>
+</html>

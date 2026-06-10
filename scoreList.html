@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成绩列表 - 校园学习数据分析平台</title>
+    <script src="auth.js"></script>
+    <script>requireLogin();</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">📊</div>
+            <h2>校园学习数据分析平台</h2>
+            <p>Student Grade Analytics</p>
+        </div>
+        <div class="nav">
+            <a href="index.html"><span class="nav-icon">⌂</span> 首页</a>
+            <a href="scoreList.html" class="active"><span class="nav-icon">☰</span> 成绩列表</a>
+            <a href="analysis.html"><span class="nav-icon">📈</span> 数据分析</a>
+            <a href="scoreCRUD.html"><span class="nav-icon">✎</span> 成绩管理</a>
+        </div>
+        <div class="nav-footer">
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <span id="userName">用户</span>
+            </div>
+            <button class="nav-logout" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="page-header">
+            <h1>成绩列表</h1>
+            <p>查看与搜索全部学生成绩记录</p>
+        </div>
+        <div class="card">
+            <div class="search-container">
+                <input type="text" id="searchStudentId" placeholder="学号" />
+                <input type="text" id="searchName" placeholder="姓名" />
+                <input type="text" id="searchClass" placeholder="班级" />
+                <input type="text" id="searchCourse" placeholder="科目" />
+                <input type="text" id="searchScore" placeholder="分数" />
+                <input type="text" id="searchSemester" placeholder="学期" />
+                <button onclick="searchScores()">搜索</button>
+                <button onclick="resetSearch()">重置</button>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>学号</th><th>姓名</th><th>班级</th><th>科目</th><th>分数</th><th>学期</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        let allScores = [];
+        
+        document.addEventListener('DOMContentLoaded', async () => {
+            const tableBody = document.getElementById('tableBody');
+            tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center;">加载中...</td></tr>';
+            const res = await getAllScores();
+            if (res.success === false) {
+                tableBody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:red;">${res.message}</td></tr>`;
+                return;
+            }
+            allScores = res.data || [];
+            renderTable(allScores);
+        });
+
+        function renderTable(list) {
+            const body = document.getElementById("tableBody");
+            if (!list || list.length === 0) {
+                body.innerHTML = '<tr><td colspan="6" style="text-align:center;">暂无数据</td></tr>';
+                return;
+            }
+            const htmlArr = [];
+            list.forEach(item => {
+                htmlArr.push(`<tr>
+                    <td>${item.studentId}</td>
+                    <td>${item.name}</td>
+                    <td>${item.className}</td>
+                    <td>${item.course}</td>
+                    <td>${item.score}</td>
+                    <td>${item.semester}</td>
+                </tr>`);
+            });
+            body.innerHTML = htmlArr.join('');
+        }
+
+        function searchScores() {
+            const studentId = document.getElementById('searchStudentId').value.toLowerCase();
+            const name = document.getElementById('searchName').value.toLowerCase();
+            const className = document.getElementById('searchClass').value.toLowerCase();
+            const course = document.getElementById('searchCourse').value.toLowerCase();
+            const score = document.getElementById('searchScore').value;
+            const semester = document.getElementById('searchSemester').value.toLowerCase();
+
+            const filtered = allScores.filter(item => {
+                const matchStudentId = !studentId || item.studentId.toLowerCase().includes(studentId);
+                const matchName = !name || item.name.toLowerCase().includes(name);
+                const matchClass = !className || item.className.toLowerCase().includes(className);
+                const matchCourse = !course || item.course.toLowerCase().includes(course);
+                const matchScore = !score || item.score.toString().includes(score);
+                const matchSemester = !semester || item.semester.toLowerCase().includes(semester);
+                return matchStudentId && matchName && matchClass && matchCourse && matchScore && matchSemester;
+            });
+
+            renderTable(filtered);
+        }
+
+        function resetSearch() {
+            document.getElementById('searchStudentId').value = '';
+            document.getElementById('searchName').value = '';
+            document.getElementById('searchClass').value = '';
+            document.getElementById('searchCourse').value = '';
+            document.getElementById('searchScore').value = '';
+            document.getElementById('searchSemester').value = '';
+            renderTable(allScores);
+        }
+    </script>
+</body>
+</html>

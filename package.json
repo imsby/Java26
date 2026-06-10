@@ -1,0 +1,16 @@
+{
+  "name": "student_web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "login.html",
+  "scripts": {
+    "dev": "live-server --entry-file=login.html --open=/login.html",
+    "start": "live-server --entry-file=login.html --open=/login.html"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "live-server": "^1.2.2"
+  }
+}

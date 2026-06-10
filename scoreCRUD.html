@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成绩管理 - 校园学习数据分析平台</title>
+    <script src="auth.js"></script>
+    <script>requireLogin();</script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="navbar">
+        <div class="navbar-brand">
+            <div class="logo">📊</div>
+            <h2>校园学习数据分析平台</h2>
+            <p>Student Grade Analytics</p>
+        </div>
+        <div class="nav">
+            <a href="index.html"><span class="nav-icon">⌂</span> 首页</a>
+            <a href="scoreList.html"><span class="nav-icon">☰</span> 成绩列表</a>
+            <a href="analysis.html"><span class="nav-icon">📈</span> 数据分析</a>
+            <a href="scoreCRUD.html" class="active"><span class="nav-icon">✎</span> 成绩管理</a>
+        </div>
+        <div class="nav-footer">
+            <div class="user-info">
+                <div class="user-avatar" id="userAvatar">U</div>
+                <span id="userName">用户</span>
+            </div>
+            <button class="nav-logout" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="page-header">
+            <h1>成绩管理</h1>
+            <p>新增、编辑与删除学生成绩记录</p>
+        </div>
+        <div class="card">
+            <div class="crud-container">
+                <div class="form-card">
+                    <h3>成绩信息操作</h3>
+                    <form class="crud-form" id="scoreForm">
+                        <input type="hidden" id="editId">
+                        <div class="form-group">
+                            <label for="studentId">学号</label>
+                            <input type="text" id="studentId" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="name">姓名</label>
+                            <input type="text" id="name" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="className">班级</label>
+                            <input type="text" id="className" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="course">科目</label>
+                            <select id="course" required>
+                                <option value="">请选择科目</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="score">分数</label>
+                            <input type="number" id="score" min="0" max="100" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="semester">学期</label>
+                            <select id="semester" required>
+                                <option value="">请选择学期</option>
+                            </select>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit" class="btn btn-primary" id="submitBtn">新增</button>
+                            <button type="reset" class="btn btn-reset">重置</button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="table-card">
+                    <div class="search-bar">
+                        <input type="text" id="searchInput" placeholder="搜索学号/姓名/班级">
+                        <button onclick="searchData()">搜索</button>
+                        <button class="btn-danger-outline" id="batchDeleteBtn" onclick="deleteSelected()">删除选中</button>
+                    </div>
+                    <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" id="checkAll"></th>
+                                <th>学号</th>
+                                <th>姓名</th>
+                                <th>班级</th>
+                                <th>科目</th>
+                                <th>分数</th>
+                                <th>学期</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="crudTableBody"></tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="api.js"></script>
+    <script>
+        let scoreData = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadScores();
+            document.getElementById('scoreForm').addEventListener('submit', e => {
+                e.preventDefault();
+                saveData();
+            });
+            document.getElementById('scoreForm').addEventListener('reset', () => {
+                document.getElementById('editId').value = '';
+                document.getElementById('submitBtn').textContent = '新增';
+            });
+        });
+
+        async function loadScores() {
+            const tbody = document.getElementById('crudTableBody');
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">加载中...</td></tr>';
+            const res = await getAllScores();
+            if (!res.success) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:red;">${res.message}</td></tr>`;
+                return;
+            }
+            scoreData = res.data || [];
+            renderTable(scoreData);
+            loadCourseOptions();
+            loadSemesterOptions();
+        }
+
+        function loadCourseOptions() {
+            const defaultCourses = ['数学', '语文', '英语', '物理', '化学'];
+            const courses = [...new Set([...defaultCourses, ...scoreData.map(item => item.course)])];
+            const select = document.getElementById('course');
+            const current = select.value;
+            select.innerHTML = '<option value="">请选择科目</option>';
+            courses.forEach(course => {
+                select.innerHTML += `<option value="${course}">${course}</option>`;
+            });
+            if (current) select.value = current;
+        }
+
+        function loadSemesterOptions() {
+            const defaultSemesters = ['2023-2024上学期', '2023-2024下学期', '2024-2025上学期'];
+            const semesters = [...new Set([...defaultSemesters, ...scoreData.map(item => item.semester)])];
+            const select = document.getElementById('semester');
+            const current = select.value;
+            select.innerHTML = '<option value="">请选择学期</option>';
+            semesters.forEach(semester => {
+                select.innerHTML += `<option value="${semester}">${semester}</option>`;
+            });
+            if (current) select.value = current;
+        }
+
+        async function saveData() {
+            const editId = document.getElementById('editId').value;
+            const data = {
+                studentId: document.getElementById('studentId').value.trim(),
+                name: document.getElementById('name').value.trim(),
+                className: document.getElementById('className').value.trim(),
+                course: document.getElementById('course').value,
+                score: +document.getElementById('score').value,
+                semester: document.getElementById('semester').value
+            };
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+
+            let res;
+            if (editId) {
+                data.id = +editId;
+                res = await updateScore(data);
+            } else {
+                res = await addScore(data);
+            }
+
+            submitBtn.disabled = false;
+
+            if (!res.success) {
+                alert(res.message || '操作失败');
+                return;
+            }
+
+            alert(editId ? '修改成功' : '新增成功');
+            document.getElementById('scoreForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('submitBtn').textContent = '新增';
+            await loadScores();
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('crudTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">暂无数据</td></tr>';
+                return;
+            }
+            const htmlArr = [];
+            data.forEach(item => {
+                htmlArr.push(`<tr>
+                    <td><input type="checkbox" class="row-check" data-id="${item.id}"></td>
+                    <td>${item.studentId}</td>
+                    <td>${item.name}</td>
+                    <td>${item.className}</td>
+                    <td>${item.course}</td>
+                    <td>${item.score}</td>
+                    <td>${item.semester}</td>
+                    <td class="table-actions">
+                        <button class="action-btn edit-btn" onclick="editItem(${item.id})">编辑</button>
+                        <button class="action-btn delete-btn" onclick="delItem(${item.id})">删除</button>
+                    </td>
+                </tr>`);
+            });
+            tbody.innerHTML = htmlArr.join('');
+            bindCheckboxEvents();
+        }
+
+        function bindCheckboxEvents() {
+            const checkAll = document.getElementById('checkAll');
+            if (!checkAll) return;
+
+            checkAll.checked = false;
+            checkAll.indeterminate = false;
+
+            checkAll.onchange = () => {
+                document.querySelectorAll('.row-check').forEach(cb => {
+                    cb.checked = checkAll.checked;
+                });
+            };
+
+            document.querySelectorAll('.row-check').forEach(cb => {
+                cb.onchange = () => {
+                    const all = document.querySelectorAll('.row-check');
+                    const checked = document.querySelectorAll('.row-check:checked');
+                    checkAll.checked = all.length > 0 && all.length === checked.length;
+                    checkAll.indeterminate = checked.length > 0 && checked.length < all.length;
+                };
+            });
+        }
+
+        function editItem(id) {
+            const item = scoreData.find(d => d.id === id);
+            if (!item) return;
+            document.getElementById('editId').value = item.id;
+            document.getElementById('studentId').value = item.studentId;
+            document.getElementById('name').value = item.name;
+            document.getElementById('className').value = item.className;
+            document.getElementById('course').value = item.course;
+            document.getElementById('score').value = item.score;
+            document.getElementById('semester').value = item.semester;
+            document.getElementById('submitBtn').textContent = '保存修改';
+        }
+
+        async function delItem(id) {
+            if (!confirm('确定删除该条成绩记录？')) return;
+            const res = await deleteScore(id);
+            if (!res.success) {
+                alert(res.message || '删除失败');
+                return;
+            }
+            await loadScores();
+            document.getElementById('searchInput').value = '';
+        }
+
+        async function deleteSelected() {
+            const checked = document.querySelectorAll('.row-check:checked');
+            if (checked.length === 0) {
+                alert('请先勾选要删除的记录');
+                return;
+            }
+            if (!confirm(`确定删除选中的 ${checked.length} 条记录？`)) return;
+
+            const ids = Array.from(checked).map(cb => +cb.dataset.id);
+            let failCount = 0;
+            for (const id of ids) {
+                const res = await deleteScore(id);
+                if (!res.success) failCount++;
+            }
+            if (failCount > 0) {
+                alert(`部分删除失败，成功 ${ids.length - failCount} 条，失败 ${failCount} 条`);
+            }
+            await loadScores();
+            document.getElementById('searchInput').value = '';
+        }
+
+        function searchData() {
+            const kw = document.getElementById('searchInput').value.toLowerCase();
+            const res = scoreData.filter(d =>
+                d.studentId.toLowerCase().includes(kw) ||
+                d.name.toLowerCase().includes(kw) ||
+                d.className.toLowerCase().includes(kw)
+            );
+            renderTable(res);
+        }
+    </script>
+</body>
+</html>
